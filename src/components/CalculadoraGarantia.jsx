@@ -50,6 +50,15 @@ const INTEREST_RATES = {
   eighteen: parseRate(import.meta.env.VITE_RATE_EIGHTEEN),
 };
 
+// Porcentaje de la garantía sobre (alquiler + expensas) × meses.
+// Se define en porcentaje (ej: 6.5 o 6,5 = 6,5%). Si no está definido o es inválido, se usa 6,5%.
+const DEFAULT_GUARANTEE_PERCENT = 6.5;
+const parsePercent = (val) => {
+  const f = parseFloat(String(val ?? '').replace(',', '.'));
+  return (f > 0 ? f : DEFAULT_GUARANTEE_PERCENT) / 100;
+};
+const GUARANTEE_RATE = parsePercent(import.meta.env.VITE_GUARANTEE_PERCENT);
+
 export default function CalculadoraGarantia() {
   const [duration, setDuration] = useState(24);
   const [rent, setRent] = useState('');
@@ -59,7 +68,7 @@ export default function CalculadoraGarantia() {
     const numRent = parseArgentineNumber(rent);
     const numExpenses = parseArgentineNumber(expenses);
     const numDuration = parseInt(duration, 10) || 0;
-    const totalCost = (numRent + numExpenses) * numDuration * 0.07;
+    const totalCost = (numRent + numExpenses) * numDuration * GUARANTEE_RATE;
     const upfrontPayment = totalCost * 0.80;
     const threePaymentsValue = (totalCost * INTEREST_RATES.three) / 3;
     const sixPaymentsValue = (totalCost * INTEREST_RATES.six) / 6;
