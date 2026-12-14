@@ -59,23 +59,30 @@ const parsePercent = (val) => {
 };
 const GUARANTEE_RATE = parsePercent(import.meta.env.VITE_GUARANTEE_PERCENT);
 
+// Duración mínima de contrato aceptada (en meses). Por debajo de este valor no se calculan costos.
+const MIN_DURATION = 6;
+
 export default function CalculadoraGarantia() {
   const [duration, setDuration] = useState(24);
   const [rent, setRent] = useState('');
   const [expenses, setExpenses] = useState('');
 
+  const numDuration = parseInt(duration, 10) || 0;
+  const isDurationValid = numDuration >= MIN_DURATION;
+  const showDurationError = duration !== '' && !isDurationValid;
+
   const costs = useMemo(() => {
     const numRent = parseArgentineNumber(rent);
     const numExpenses = parseArgentineNumber(expenses);
-    const numDuration = parseInt(duration, 10) || 0;
-    const totalCost = (numRent + numExpenses) * numDuration * GUARANTEE_RATE;
+    const effectiveDuration = isDurationValid ? numDuration : 0;
+    const totalCost = (numRent + numExpenses) * effectiveDuration * GUARANTEE_RATE;
     const upfrontPayment = totalCost * 0.80;
     const threePaymentsValue = (totalCost * INTEREST_RATES.three) / 3;
     const sixPaymentsValue = (totalCost * INTEREST_RATES.six) / 6;
     const twelvePaymentsValue = (totalCost * INTEREST_RATES.twelve) / 12;
     const eighteenPaymentsValue = (totalCost * INTEREST_RATES.eighteen) / 18;
     return { total: totalCost, upfront: upfrontPayment, threePayments: threePaymentsValue, sixPaymentsValue, twelvePaymentsValue, eighteenPaymentsValue };
-  }, [duration, rent, expenses]);
+  }, [numDuration, isDurationValid, rent, expenses]);
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 lg:gap-12">
@@ -90,17 +97,32 @@ export default function CalculadoraGarantia() {
             <input
               id="duration"
               type="number"
-              min="6"
+              min={MIN_DURATION}
               max="60"
+              step="1"
               value={duration}
               onChange={(e) => setDuration(e.target.value)}
               placeholder="Ej: 24"
-              className="w-full pl-4 pr-20 py-2 border border-slate-300 rounded-md shadow-sm focus:ring-indigo-500 focus:border-indigo-500"
+              aria-invalid={showDurationError}
+              aria-describedby="duration-help"
+              className={`w-full pl-4 pr-20 py-2 border rounded-md shadow-sm ${
+                showDurationError
+                  ? 'border-red-400 focus:ring-red-500 focus:border-red-500'
+                  : 'border-slate-300 focus:ring-indigo-500 focus:border-indigo-500'
+              }`}
             />
             <span className="absolute inset-y-0 right-0 flex items-center pr-3 text-slate-500">
               meses
             </span>
           </div>
+          <p
+            id="duration-help"
+            className={`text-xs mt-1 ${showDurationError ? 'text-red-600 font-medium' : 'text-slate-500'}`}
+          >
+            {showDurationError
+              ? `La duración mínima del contrato es de ${MIN_DURATION} meses.`
+              : `Mínimo ${MIN_DURATION} meses.`}
+          </p>
         </div>
         <div>
           <label htmlFor="rent" className="block text-sm font-medium text-slate-600 mb-1">Precio Primer Alquiler</label>
@@ -117,7 +139,11 @@ export default function CalculadoraGarantia() {
             <InfoIcon className="text-slate-400" />
           </div>
           <p className="text-2xl font-bold mt-1">{costs.total.toLocaleString('es-AR', { style: 'currency', currency: 'ARS' })}</p>
-          <p className="text-xs text-slate-500 mt-2 opacity-90">Contrato de {duration} meses</p>
+          <p className="text-xs text-slate-500 mt-2 opacity-90">
+            {isDurationValid
+              ? `Contrato de ${numDuration} meses`
+              : `Ingresá una duración de al menos ${MIN_DURATION} meses para calcular.`}
+          </p>
         </div>
         {/* Logo debajo del total */}
         <div className="flex justify-center mt-4">
